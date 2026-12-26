@@ -289,14 +289,14 @@
           <p id="modalSub" class="mt-2 text-center text-sm text-slate-400">Currently 100% FREE during our Early Access launch!</p>
 
           <div class="mt-6 text-center">
-            <span class="text-5xl font-black grad-text">399 ⭐</span>
+            <span id="priceStars" class="text-5xl font-black grad-text">599 ⭐</span>
             <span class="text-slate-400 font-medium"> / month</span>
-            <p class="text-xs text-neon-cyan mt-1">Free for the next 2–3 weeks · Pay with Telegram Stars later</p>
+            <p id="priceNote" class="text-xs text-neon-cyan mt-1">30 days of Pro · Pay with Telegram Stars</p>
           </div>
 
           <ul class="mt-6 space-y-3">
-            <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Cheksiz ssenariylar</li>
-            <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Trenddagi AI shablonlar</li>
+            <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Unlimited scripts</li>
+            <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Trending AI templates</li>
             <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Content-calendar generator</li>
           </ul>
 
@@ -337,19 +337,48 @@
          CONFIG & STATE
          2-3 haftadan keyin pullik obunani yoqish uchun IS_FREE_LAUNCH_PERIOD = false qilinadi
       ------------------------------------------------------------------ */
-      const IS_FREE_LAUNCH_PERIOD = true; 
-      const STARS_PRICE = 399;
+      // Pro holati, muddat va bepul urinishlar SERVERdan keladi (/api/me). Brauzer xotirasiga ishonilmaydi.
+      let IS_FREE_LAUNCH_PERIOD = false;
+      let STARS_PRICE = 599;
       const FREE_ATTEMPTS = 1;
-      
-      const hasUsedFree = localStorage.getItem('hookmaster_used_free') === 'true';
 
       const state = {
-        attempts: hasUsedFree ? 1 : 0,
+        attempts: 0,
         isLoading: false,
-        isPro: IS_FREE_LAUNCH_PERIOD || localStorage.getItem('hookmaster_is_pro') === 'true',
+        isPro: false,
+        proUntil: null,
+        daysLeft: 0,
+        canRenew: true,
         current: null,
         variant: 0
       };
+
+      function authHeaders(extra) {
+        const h = Object.assign({}, extra || {});
+        if (tg && tg.initData) h['X-Tg-Init-Data'] = tg.initData;
+        return h;
+      }
+
+      async function loadMe() {
+        try {
+          const r = await fetch('/api/me', { headers: authHeaders() });
+          if (!r.ok) return false;
+          const d = await r.json();
+          IS_FREE_LAUNCH_PERIOD = !!d.free_launch;
+          STARS_PRICE = d.price || STARS_PRICE;
+          state.isPro = !!d.is_pro;
+          state.proUntil = d.pro_until || null;
+          state.daysLeft = d.days_left || 0;
+          state.canRenew = d.can_renew !== false;
+          state.attempts = d.free_used || 0;
+          const ps = $('#priceStars'); if (ps) ps.textContent = STARS_PRICE + ' ⭐';
+          const pn = $('#priceNote');
+          if (pn) pn.textContent = IS_FREE_LAUNCH_PERIOD ? 'Free during Early Access · Pay with Telegram Stars later'
+                                                         : (d.pro_days || 30) + ' days of Pro · Pay with Telegram Stars';
+          updateAttemptNote();
+          return true;
+        } catch (_) { return false; }
+      }
 
       const TONES = {
         viral:         { label: '🔥 Viral' },
@@ -680,7 +709,7 @@
         } else if (state.isPro) {
           els.attemptNote.innerHTML = '<i data-lucide="crown" class="w-3.5 h-3.5 text-neon-cyan"></i> Pro unlocked · Unlimited generations';
         } else if (state.attempts >= FREE_ATTEMPTS) {
-          els.attemptNote.innerHTML = '<i data-lucide="lock" class="w-3.5 h-3.5 text-neon-pink"></i> Free generation used · Upgrade with 399 Stars';
+          els.attemptNote.innerHTML = '<i data-lucide="lock" class="w-3.5 h-3.5 text-neon-pink"></i> Free generation used · Upgrade with ' + STARS_PRICE + ' Stars';
         } else {
           els.attemptNote.innerHTML = '<i data-lucide="gift" class="w-3.5 h-3.5 text-neon-cyan"></i> 1 free generation · No payment required';
         }
@@ -704,7 +733,7 @@
         els.topic.classList.remove('border-rose-500');
 
         if (!IS_FREE_LAUNCH_PERIOD && !state.isPro && state.attempts >= FREE_ATTEMPTS) {
-          openModal('You\'ve used your free generation. Unlock Pro for 399 Stars.');
+          openModal('You\'ve used your free generation. Unlock Pro for ' + STARS_PRICE + ' Stars.');
           return;
         }
 
@@ -726,7 +755,7 @@
           try {
             response = await fetch('/api/generate', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: authHeaders({ 'Content-Type': 'application/json' }),
               body: JSON.stringify({ topic: topic, tone: toneKey }),
               signal: controller.signal
             });
@@ -739,6 +768,7 @@
             try { detail = (await response.json()).detail || ''; } catch (_) {}
             console.error('API error', response.status, detail);
             const apiErr = new Error('API Error ' + response.status);
+            if (response.status === 402) apiErr.paywall = true;
             apiErr.userMessage = response.status === 429
               ? 'Too many requests. Wait a few seconds and try again.'
               : 'AI is busy right now. Please try again in a moment.';
@@ -765,12 +795,18 @@
           els.loadingCard.classList.add('hidden');
           els.results.classList.add('hidden');
           setButtonLoading(false);
+          if (err && err.paywall) {
+            state.attempts = FREE_ATTEMPTS;
+            state.isPro = false;
+            updateAttemptNote();
+            openModal('You\'ve used your free generation. Unlock Pro for ' + STARS_PRICE + ' Stars.');
+            return;
+          }
           showToast((err && err.userMessage) || 'Could not generate. Check your connection and try again.', 4000);
           return;
         }
 
-        state.attempts += 1;
-        localStorage.setItem('hookmaster_used_free', 'true');
+        if (!state.isPro && !IS_FREE_LAUNCH_PERIOD) state.attempts = Math.min(FREE_ATTEMPTS, state.attempts + 1);
 
         els.loadingCard.classList.add('hidden');
         renderPack(state.current);
@@ -808,8 +844,12 @@
           els.modalSub.textContent = 'Currently 100% FREE during our Early Access launch!';
           els.upgradeBtnText.textContent = 'Enjoy Free Access Now';
         } else {
-          els.modalSub.textContent = message || 'Create unlimited hooks and scripts that keep your views climbing.';
-          els.upgradeBtnText.textContent = 'Unlock Pro for ' + STARS_PRICE + ' Stars ⭐';
+          if (state.isPro) {
+            els.modalSub.textContent = 'Pro is active · ' + state.daysLeft + ' day' + (state.daysLeft === 1 ? '' : 's') + ' left';
+          } else {
+            els.modalSub.textContent = message || 'Create unlimited hooks and scripts that keep your views climbing.';
+          }
+          els.upgradeBtnText.textContent = (state.isPro && !state.canRenew) ? 'Pro active ✓' : 'Unlock Pro for ' + STARS_PRICE + ' Stars ⭐';
         }
         els.modal.classList.remove('hidden');
         document.body.style.overflow = 'hidden';
@@ -828,31 +868,50 @@
           return;
         }
 
-        // KEYINCHALIK TELEGRAM STARS TO'LOVINI YOQISH UCHUN TAYYOR KOD:
-        /*
+        if (!tg || !tg.initData || typeof tg.openInvoice !== 'function') {
+          showToast('Open this app inside Telegram to pay with Stars.', 4000);
+          return;
+        }
+        if (state.isPro && !state.canRenew) {
+          showToast('Pro is active · ' + state.daysLeft + ' days left.');
+          return;
+        }
+        if (els.upgradeBtn.disabled) return;
+        els.upgradeBtn.disabled = true;
         try {
-          const userId = tg?.initDataUnsafe?.user?.id || 0;
-          const res = await fetch('/api/create-stars-invoice', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ user_id: userId, amount: STARS_PRICE })
-          });
-          const data = await res.json();
-          if (data.invoice_link && tg) {
-            tg.openInvoice(data.invoice_link, function(status) {
-              if (status === 'paid') {
-                state.isPro = true;
-                localStorage.setItem('hookmaster_is_pro', 'true');
-                closeModal();
-                updateAttemptNote();
-                showToast('🎉 Pro unlocked via Telegram Stars!');
-              }
-            });
+          const res = await fetch('/api/create-stars-invoice', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }) });
+          let data = {};
+          try { data = await res.json(); } catch (_) {}
+          if (!res.ok || !data.invoice_link) {
+            showToast(res.status === 409 ? (data.detail || 'Pro is already active.') : 'Payment is unavailable right now. Please try again.', 4000);
+            if (res.status === 409) await loadMe();
+            return;
           }
+          tg.openInvoice(data.invoice_link, async function (status) {
+            if (status === 'paid') {
+              // Pro faqat Telegram to'lovni tasdiqlagandan keyin SERVER bergan holatda yoqiladi
+              showToast('Payment received. Activating Pro…', 4000);
+              let ok = false;
+              for (let i = 0; i < 20 && !ok; i++) {
+                await loadMe();
+                ok = state.isPro;
+                if (!ok) await new Promise(r => setTimeout(r, 1500));
+              }
+              if (ok) {
+                closeModal();
+                showToast('🎉 Pro unlocked via Telegram Stars!');
+              } else {
+                showToast('Paid! Activation is taking longer than usual. Reopen the app in a minute.', 6000);
+              }
+            } else if (status === 'failed') {
+              showToast('Payment failed. You were not charged.', 4000);
+            }
+          });
         } catch (err) {
           showToast('Payment error. Please try again.');
+        } finally {
+          els.upgradeBtn.disabled = false;
         }
-        */
       }
 
       /* ------------------------------------------------------------------
@@ -903,12 +962,9 @@
         $('#year').textContent = new Date().getFullYear();
         bindEvents();
         
-        if (IS_FREE_LAUNCH_PERIOD || localStorage.getItem('hookmaster_is_pro') === 'true') {
-          state.isPro = true;
-        }
-
         updateAttemptNote();
         refreshIcons();
+        loadMe();
       }
 
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
