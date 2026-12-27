@@ -290,7 +290,6 @@
 
           <div class="mt-4 rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-xs text-slate-300 flex items-center justify-between gap-2">
             <span><span class="font-semibold text-white">Free</span> · <span id="freeLeftText">5 / 5 generations</span> · Viral &amp; Funny</span>
-            <span id="freeTimer" class="hidden text-neon-cyan font-mono" data-countdown data-until=""></span>
           </div>
 
           <div id="planPro" class="mt-5 rounded-2xl bg-ink-900/70 border border-white/10 p-5 relative">
@@ -303,7 +302,6 @@
               <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Unlimited generations: hooks, scripts &amp; CTAs</li>
               <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Viral &amp; Funny tones only</li>
             </ul>
-            <p id="timerPro" class="hidden mt-4 text-xs text-neon-cyan flex items-center gap-1.5"><i data-lucide="timer" class="w-3.5 h-3.5"></i> <span>Active · <span class="font-mono" data-countdown data-until=""></span> left</span></p>
             <button id="buyPro" type="button" class="grad-btn mt-4 w-full h-12 rounded-2xl font-extrabold text-white shadow-glow transition active:scale-[.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2">
               <i data-lucide="sparkles" class="w-5 h-5"></i> <span id="buyProText">Get Pro · 499 ⭐</span>
             </button>
@@ -320,7 +318,6 @@
               <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Unlimited generations</li>
               <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> All 5 tones unlocked</li>
             </ul>
-            <p id="timerFull" class="hidden mt-4 text-xs text-neon-cyan flex items-center gap-1.5"><i data-lucide="timer" class="w-3.5 h-3.5"></i> <span>Active · <span class="font-mono" data-countdown data-until=""></span> left</span></p>
             <button id="buyFull" type="button" class="grad-btn mt-4 w-full h-12 rounded-2xl font-extrabold text-white shadow-glow transition active:scale-[.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2">
               <i data-lucide="sparkles" class="w-5 h-5"></i> <span id="buyFullText">Get Full Access · 599 ⭐</span>
             </button>
@@ -382,12 +379,6 @@
         return h;
       }
       const nowSec = () => Date.now() / 1000 + state.skew;
-      function fmtLeft(sec) {
-        sec = Math.max(0, Math.floor(sec));
-        const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
-        const p = n => String(n).padStart(2, '0');
-        return (d > 0 ? d + 'd ' : '') + p(h) + ':' + p(m) + ':' + p(x);
-      }
 
       async function loadMe() {
         try {
@@ -418,51 +409,33 @@
         lastTone = els.tone.value;
       }
 
-      function setCountdown(el, until) {
-        if (!el) return;
-        el.dataset.until = until ? String(until) : '';
-        el.textContent = until ? fmtLeft(until - nowSec()) : '';
-      }
-
       function renderPlans() {
         const names = { pro: 'Pro', full: 'Full Access' };
         ['pro', 'full'].forEach(p => {
           const id = p === 'pro' ? 'Pro' : 'Full';
           const pl = state.plans[p] || {};
           $('#price' + id).textContent = pl.price + ' ⭐';
-          const btn = $('#buy' + id), txt = $('#buy' + id + 'Text'), tm = $('#timer' + id);
+          const btn = $('#buy' + id), txt = $('#buy' + id + 'Text');
           if (pl.active) {
             btn.disabled = true; txt.textContent = 'Active ✓';
-            tm.classList.remove('hidden'); setCountdown(tm.querySelector('[data-countdown]'), pl.until);
-          } else {
-            tm.classList.add('hidden'); setCountdown(tm.querySelector('[data-countdown]'), null);
-            if (p === 'pro' && state.tier === 'full') { btn.disabled = true; txt.textContent = 'Included in Full Access'; }
-            else if (pl.can_buy) {
-              btn.disabled = false;
-              txt.textContent = (p === 'full' && state.tier === 'pro' ? 'Upgrade to Full Access · ' : 'Get ' + names[p] + ' · ') + pl.price + ' ⭐';
-            } else { btn.disabled = true; txt.textContent = 'Unavailable'; }
-          }
+          } else if (p === 'pro' && state.tier === 'full') {
+            btn.disabled = true; txt.textContent = 'Included in Full Access';
+          } else if (pl.can_buy) {
+            btn.disabled = false;
+            txt.textContent = (p === 'full' && state.tier === 'pro' ? 'Upgrade to Full Access · ' : 'Get ' + names[p] + ' · ') + pl.price + ' ⭐';
+          } else { btn.disabled = true; txt.textContent = 'Unavailable'; }
         });
         const f = state.free;
         $('#freeLeftText').textContent = f.left + ' / ' + f.limit + ' generations';
-        setCountdown($('#freeTimer'), f.resets_at);
-        $('#freeTimer').classList.toggle('hidden', !f.resets_at);
-        if (!f.resets_at) $('#freeTimer').textContent = '';
-        else $('#freeTimer').textContent = 'resets in ' + fmtLeft(f.resets_at - nowSec());
       }
 
-      // Har soniyada jonli taymerlar (30 kunlik obuna muddati va bepul limit tiklanishi)
-      function tickTimers() {
-        let expired = false;
-        $$('[data-countdown]').forEach(el => {
-          const u = parseFloat(el.dataset.until || '');
-          if (!u) return;
-          const left = u - nowSec();
-          const t = fmtLeft(left);
-          el.textContent = el.id === 'freeTimer' ? 'resets in ' + t : t;
-          if (left <= 0) expired = true;
-        });
-        if (expired && Date.now() - lastExpiredReload > 8000) { lastExpiredReload = Date.now(); loadMe(); }
+      // 30 kunlik hisob FAQAT serverda yuradi. Brauzerda hech qanday taymer ko'rsatilmaydi:
+      // muddat o'tgan bo'lsa, holatni serverdan qayta o'qiymiz.
+      function checkExpiry() {
+        const ends = [];
+        Object.keys(state.plans || {}).forEach(k => { if (state.plans[k] && state.plans[k].active && state.plans[k].until) ends.push(state.plans[k].until); });
+        if (state.tier === 'free' && state.free && state.free.resets_at) ends.push(state.free.resets_at);
+        if (ends.some(t => t - nowSec() <= 0) && Date.now() - lastExpiredReload > 8000) { lastExpiredReload = Date.now(); loadMe(); }
       }
 
       const TONES = {
@@ -793,14 +766,11 @@
         } else if (state.tier === 'pro') {
           els.attemptNote.innerHTML = '<i data-lucide="crown" class="w-3.5 h-3.5 text-neon-cyan"></i> Pro · Unlimited generations · Viral &amp; Funny';
         } else if (f.left <= 0) {
-          els.attemptNote.innerHTML = '<i data-lucide="lock" class="w-3.5 h-3.5 text-neon-pink"></i> Free limit reached · ' +
-            (f.resets_at ? 'next ' + f.limit + ' in <span class="font-mono" data-countdown data-until="' + f.resets_at + '"></span> · ' : '') + 'Upgrade';
+          els.attemptNote.innerHTML = '<i data-lucide="lock" class="w-3.5 h-3.5 text-neon-pink"></i> Free limit reached · Upgrade to continue';
         } else {
-          els.attemptNote.innerHTML = '<i data-lucide="gift" class="w-3.5 h-3.5 text-neon-cyan"></i> ' + f.left + ' of ' + f.limit + ' free generations left' +
-            (f.resets_at ? ' · resets in <span class="font-mono" data-countdown data-until="' + f.resets_at + '"></span>' : '') + ' · Viral &amp; Funny';
+          els.attemptNote.innerHTML = '<i data-lucide="gift" class="w-3.5 h-3.5 text-neon-cyan"></i> ' + f.left + ' of ' + f.limit + ' free generations left · Viral &amp; Funny';
         }
         refreshIcons();
-        tickTimers();
       }
 
       /* ------------------------------------------------------------------
@@ -937,7 +907,6 @@
         els.modal.classList.remove('hidden');
         document.body.style.overflow = 'hidden';
         refreshIcons();
-        tickTimers();
       }
 
       function closeModal() {
@@ -946,8 +915,12 @@
       }
 
       async function buyPlan(plan) {
-        if (!tg || !tg.initData || typeof tg.openInvoice !== 'function') {
-          showToast('Open this app inside Telegram to pay with Stars.', 4000);
+        if (!tg || !tg.initData) {
+          showToast('Open the app from the bot inside Telegram to pay with Stars.', 5000);
+          return;
+        }
+        if (typeof tg.openInvoice !== 'function') {
+          showToast('Please update Telegram to the latest version to pay with Stars.', 5000);
           return;
         }
         const id = plan === 'pro' ? 'Pro' : 'Full';
@@ -956,16 +929,28 @@
         btn.disabled = true;
         let opened = false;
         try {
-          const res = await fetch('/api/create-stars-invoice', {
-            method: 'POST',
-            headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ plan: plan })
-          });
+          let res;
+          try {
+            res = await fetch('/api/create-stars-invoice', {
+              method: 'POST',
+              headers: authHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({ plan: plan }),
+              cache: 'no-store'
+            });
+          } catch (_) {
+            showToast('No connection to the server. Check your internet and try again.', 4500);
+            return;
+          }
           let data = {};
           try { data = await res.json(); } catch (_) {}
           if (!res.ok || !data.invoice_link) {
-            showToast(res.status === 409 ? (data.detail || 'This plan is already active.') : 'Payment is unavailable right now. Please try again.', 4000);
-            if (res.status === 409) await loadMe();
+            let msg;
+            if (res.status === 409) { msg = data.detail || 'This plan is already active.'; await loadMe(); }
+            else if (res.status === 401) msg = 'Session expired. Close the app and open it again from the bot.';
+            else if (res.status === 429) msg = 'Too many attempts. Wait a few seconds and try again.';
+            else if (res.status === 503) msg = 'Payments are not set up on the server yet.';
+            else msg = 'Telegram could not create the payment. Please try again (code ' + res.status + ').';
+            showToast(msg, 5000);
             return;
           }
           opened = true;
@@ -974,10 +959,10 @@
               // Obuna faqat Telegram to'lovni tasdiqlagandan keyin SERVER bergan holatda yoqiladi
               showToast('Payment received. Activating…', 4000);
               let ok = false;
-              for (let i = 0; i < 24 && !ok; i++) {
+              for (let i = 0; i < 40 && !ok; i++) {
                 await loadMe();
                 ok = !!(state.plans[plan] && state.plans[plan].active) || (plan === 'pro' && state.tier === 'full');
-                if (!ok) await new Promise(r => setTimeout(r, 1500));
+                if (!ok) await new Promise(r => setTimeout(r, 2000));
               }
               if (ok) { closeModal(); showToast('🎉 ' + (plan === 'pro' ? 'Pro' : 'Full Access') + ' unlocked!'); }
               else showToast('Paid! Activation is taking longer than usual. Reopen the app in a minute.', 6000);
@@ -989,7 +974,8 @@
             }
           });
         } catch (err) {
-          showToast('Payment error. Please try again.');
+          opened = false;
+          showToast('Could not open the payment window. Please update Telegram and try again.', 5000);
         } finally {
           if (!opened) renderPlans();
           else setTimeout(renderPlans, 600);
@@ -1054,7 +1040,7 @@
         updateAttemptNote();
         refreshIcons();
         loadMe();
-        setInterval(tickTimers, 1000);
+        setInterval(checkExpiry, 15000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) loadMe(); });
       }
 

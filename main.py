@@ -746,12 +746,18 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def check_rate_limit(ip: str) -> None:
+ME_RATE_LIMIT_PER_MIN = int(os.getenv("ME_RATE_LIMIT_PER_MIN", "120"))
+
+
+def check_rate_limit(ip: str, bucket: str = "gen", limit: Optional[int] = None) -> None:
+    """Alohida chelaklar: /api/me va to'lov so'rovlari generatsiya limitini yemasin
+    (to'lovdan keyin holatni tekshirish ketma-ket /api/me so'rovlari yuboradi)."""
+    limit = RATE_LIMIT_PER_MIN if limit is None else limit
     now = time.monotonic()
-    window = _hits[ip]
+    window = _hits[f"{bucket}:{ip}"]
     while window and now - window[0] > 60:
         window.popleft()
-    if len(window) >= RATE_LIMIT_PER_MIN:
+    if len(window) >= limit:
         retry_after = max(1, int(60 - (now - window[0])))
         raise HTTPException(status_code=429, detail="Too many requests.", headers={"Retry-After": str(retry_after)})
     window.append(now)
@@ -776,11 +782,23 @@ async def serve_tma():
 async def health(request: Request):
     """Sozlamalarni tekshirish uchun: qaysi AI'lar ulangan (kalitlar ko'rsatilmaydi)."""
     providers = getattr(request.app.state, "providers", [])
-    return {
+    led = getattr(request.app.state, "ledger", None)
+    out: Dict[str, Any] = {
         "status": "ok",
         "bot_configured": bool(bot),
+        "payments_ready": bool(bot and led),
+        "storage": type(led.kv).__name__ if led else None,   # UpstashKV (tavsiya) yoki SqliteKV (redeploy'da o'chadi)
+        "prices": {k: v["price"] for k, v in pay.PLANS.items()},
         "providers": [{"name": p.name, "models": p.models} for p in providers],
     }
+    if bot:
+        try:
+            info = await tg_api("getWebhookInfo")   # URL (maxfiy yo'lni o'z ichiga oladi) ko'rsatilmaydi
+            out["webhook"] = {"set": bool(info.get("url")), "pending": info.get("pending_update_count", 0),
+                              "last_error": _scrub(str(info.get("last_error_message", "")), [BOT_TOKEN]) or None}
+        except Exception as e:  # noqa: BLE001
+            out["webhook"] = {"error": _scrub(str(e), [BOT_TOKEN])}
+    return out
 
 
 def _scrub(text: str, secrets: List[str]) -> str:
@@ -835,10 +853,10 @@ def identify(request: Request) -> Tuple[Optional[int], str]:
 @app.post("/telegram/webhook/{secret}")
 async def telegram_webhook(secret: str, request: Request):
     """Telegram yangilanishlari (xabarlar, pre_checkout, to'lovlar)."""
-    if not bot or not WEBHOOK_SECRET or not hmac.compare_digest(secret, WEBHOOK_SECRET):
+    if not bot or not WEBHOOK_SECRET or not hmac.compare_digest(secret.encode(), WEBHOOK_SECRET.encode()):
         raise HTTPException(status_code=404, detail="Not found")
     header = request.headers.get("x-telegram-bot-api-secret-token", "")
-    if not hmac.compare_digest(header, WEBHOOK_SECRET):
+    if not hmac.compare_digest(header.encode(), WEBHOOK_SECRET.encode()):
         raise HTTPException(status_code=403, detail="Forbidden")
     data = await request.json()
     update = types.Update.model_validate(data, context={"bot": bot})
@@ -855,7 +873,7 @@ async def telegram_webhook(secret: str, request: Request):
 @app.get("/api/me")
 async def me(request: Request):
     """Ilova ochilganda: obuna, muddat, ochiq tonlar va bepul limit (hammasi serverdan)."""
-    check_rate_limit(client_ip(request))
+    check_rate_limit(client_ip(request), "me", ME_RATE_LIMIT_PER_MIN)
     uid, key = identify(request)
     led: pay.Ledger = request.app.state.ledger
     st = await led.status(uid)
@@ -875,7 +893,7 @@ class InvoiceRequest(BaseModel):
 @app.post("/api/create-stars-invoice")
 async def create_stars_invoice(body: InvoiceRequest, request: Request):
     """Telegram Stars (XTR) takroriy obuna havolasini yaratadi. Foydalanuvchi ID'si faqat initData'dan olinadi."""
-    check_rate_limit(client_ip(request))
+    check_rate_limit(client_ip(request), "pay", 30)
     if not bot:
         raise HTTPException(status_code=503, detail="To'lov hozircha mavjud emas (BOT_TOKEN sozlanmagan).")
     plan = body.plan.strip().lower()
@@ -888,6 +906,7 @@ async def create_stars_invoice(body: InvoiceRequest, request: Request):
     if not st["plans"][plan]["can_buy"]:
         raise HTTPException(status_code=409, detail="Bu obuna yoki undan yuqorisi allaqachon faol.")
     price = pay.PLANS[plan]["price"]
+    logger.info("Invoice so'raldi: uid=%s reja=%s narx=%s", uid, plan, price)
     perks = ("unlimited hooks, scripts & CTAs, Viral and Funny tones" if plan == "pro"
              else "unlimited hooks, scripts & CTAs, all 5 tones")
     try:
@@ -903,6 +922,7 @@ async def create_stars_invoice(body: InvoiceRequest, request: Request):
     except Exception as e:  # noqa: BLE001
         logger.error("Invoice yaratib bo'lmadi: %s", e)
         raise HTTPException(status_code=502, detail="Telegram to'lov havolasini yarata olmadi. Qayta urinib ko'ring.")
+    logger.info("Invoice yaratildi: uid=%s reja=%s", uid, plan)
     return {"invoice_link": link, "price": price, "plan": plan}
 
 
