@@ -4,12 +4,15 @@ HookMaster AI - FastAPI Backend + Telegram Mini App
 """
 
 import asyncio
+import hashlib
+import hmac
 import json
 import logging
 import os
 import random
 import re
 import time
+from datetime import datetime, timezone
 from collections import OrderedDict, defaultdict, deque
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -21,10 +24,12 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from openai import AsyncOpenAI, BadRequestError
+
+import payments as pay
 from pydantic import BaseModel, Field, field_validator
 
 # Telegram Bot (aiogram)
-from aiogram import Bot, Dispatcher, types
+from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import Command
 from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
 
@@ -33,9 +38,6 @@ from aiogram.types import WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
 # --------------------------------------------------------------------------
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("hookmaster")
-
-# 2-3 haftalik bepul davr (keyinchalik False qilinadi)
-IS_FREE_LAUNCH_PERIOD = True
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 WEBAPP_URL = os.getenv("WEBAPP_URL", "https://hook-master-tma-ai.onrender.com").strip()
@@ -138,13 +140,143 @@ async def cmd_start(message: types.Message):
             ]
         ]
     )
+    tail = (f"Har 30 kunda {pay.FREE_LIMIT} ta bepul generatsiya (Viral va Funny). "
+            f"Pro — {pay.PLANS['pro']['price']} ⭐, Full Access — {pay.PLANS['full']['price']} ⭐ / oy ⚡")
     await message.answer(
         "👋 Salom! *HookMaster AI* ilovasiga xush kelibsiz.\n\n"
-        "TikTok va Instagram Reels uchun viral hook hamda ssenariylarni 5 soniyada yarating! "
-        "Hozircha *Early Access* davrida barchasi 100% bepul ⚡",
+        "TikTok va Instagram Reels uchun viral hook hamda ssenariylarni 5 soniyada yarating! " + tail,
         reply_markup=keyboard,
         parse_mode="Markdown",
     )
+
+
+# --------------------------------------------------------------------------
+# Telegram Stars obunalari (pre_checkout -> successful_payment, har 30 kunda Telegram o'zi qayta yechadi)
+# --------------------------------------------------------------------------
+ledger: Optional[pay.Ledger] = None
+_http: Optional[httpx.AsyncClient] = None
+WEBHOOK_SECRET = hashlib.sha256(("hookmaster-webhook:" + BOT_TOKEN).encode()).hexdigest()[:40] if BOT_TOKEN else ""
+PLAN_TITLES = {"pro": "Pro", "full": "Full Access"}
+
+
+async def tg_api(method: str, **params: Any) -> Any:
+    """Telegram Bot API (aiogram versiyasiga bog'liq bo'lmasligi uchun to'g'ridan-to'g'ri). Token xatolarda chiqmaydi."""
+    if _http is None or not BOT_TOKEN:
+        raise RuntimeError("Telegram API tayyor emas")
+    try:
+        r = await _http.post(f"https://api.telegram.org/bot{BOT_TOKEN}/{method}", json=params, timeout=15.0)
+        data = r.json()
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"{method}: {type(e).__name__}") from None
+    if not data.get("ok"):
+        raise RuntimeError(f"{method}: {data.get('description', 'xato')}")
+    return data["result"]
+
+
+@dp.pre_checkout_query()
+async def on_pre_checkout(q: types.PreCheckoutQuery):
+    """Telegram to'lovni yakunlashdan oldin 10 soniya ichida javob kutadi."""
+    parsed = pay.parse_payload(q.invoice_payload)
+    problem = None
+    if parsed is None or parsed[1] != q.from_user.id:
+        problem = "Buyurtma noto'g'ri. Iltimos, ilovadan qayta urinib ko'ring."
+    elif q.currency != "XTR" or q.total_amount != pay.PLANS[parsed[0]]["price"]:
+        problem = "Narx o'zgargan. Iltimos, ilovani yangilab qayta urinib ko'ring."
+    elif ledger is None:
+        problem = "Xizmat hozir tayyor emas. Birozdan keyin urinib ko'ring."
+    # Eslatma: "obuna allaqachon faol" tekshiruvi faqat hisob-faktura yaratishda (/api/create-stars-invoice),
+    # chunki takroriy yechishlar ham shu yo'ldan o'tishi mumkin va ularni rad etib bo'lmaydi.
+    try:
+        if problem:
+            await q.answer(ok=False, error_message=problem)
+        else:
+            await q.answer(ok=True)
+    except Exception as e:  # noqa: BLE001
+        logger.error("pre_checkout javobi yuborilmadi: %r", e)
+
+
+@dp.message(F.successful_payment)
+async def on_successful_payment(message: types.Message):
+    sp = message.successful_payment
+    parsed = pay.parse_payload(sp.invoice_payload)
+    charge = sp.telegram_payment_charge_id
+    if parsed is None or parsed[1] != message.from_user.id or sp.currency != "XTR" or ledger is None:
+        logger.error("KUTILMAGAN TO'LOV (qo'lda tekshiring!): from=%s payload=%r cur=%s amount=%s charge=%s",
+                     message.from_user.id, sp.invoice_payload, sp.currency, sp.total_amount, charge)
+        return
+    plan, uid = parsed
+    if sp.total_amount != pay.PLANS[plan]["price"]:
+        # Pul olingan: obuna narxi keyin o'zgargan bo'lishi mumkin (eski obunachilar eski narxda yangilanadi). Rad etmaymiz.
+        logger.warning("To'lov summasi joriy narxdan farq qiladi: uid=%s plan=%s amount=%s charge=%s",
+                       uid, plan, sp.total_amount, charge)
+    expires = getattr(sp, "subscription_expiration_date", None)
+    is_recurring = bool(getattr(sp, "is_recurring", False))
+    is_first = bool(getattr(sp, "is_first_recurring", False)) or not is_recurring
+    last: Optional[Exception] = None
+    for attempt in range(4):   # saqlashdagi vaqtinchalik xatoga qarshi qayta urinish
+        try:
+            fresh, until = await ledger.grant(uid, plan, charge, sp.total_amount,
+                                              expires_at=int(expires) if expires else None, is_first=is_first)
+            break
+        except Exception as e:  # noqa: BLE001
+            last = e
+            await asyncio.sleep(1.5 * (attempt + 1))
+    else:
+        logger.critical("TO'LOV QABUL QILINDI, LEKIN OBUNA BERILMADI! uid=%s plan=%s charge=%s amount=%s xato=%r",
+                        uid, plan, charge, sp.total_amount, last)
+        await message.answer("⚠️ To'lov qabul qilindi, lekin obuna faollashishida xatolik bo'ldi. "
+                             f"/paysupport ga yozing va shu raqamni yuboring: {charge}")
+        return
+    if not fresh:
+        return
+    # Pro -> Full Access'ga o'tilganda eski (pastki) obunaning keyingi yechilishini to'xtatamiz: ikki marta pul yechilmasin
+    try:
+        for old in await ledger.lower_subs_to_cancel(uid, plan):
+            done = False
+            for cid in dict.fromkeys([old.get("first_charge"), old.get("last_charge")]):
+                if not cid:
+                    continue
+                try:
+                    await tg_api("editUserStarSubscription", user_id=uid, telegram_payment_charge_id=cid, is_canceled=True)
+                    done = True
+                    break
+                except Exception as e:  # noqa: BLE001
+                    logger.warning("Eski obunani bekor qilib bo'lmadi (uid=%s reja=%s charge=%s): %s", uid, old["plan"], cid, e)
+            if done:
+                await ledger.mark_canceled(uid, old["plan"])
+            else:
+                logger.error("ESKI OBUNA BEKOR QILINMADI (qo'lda tekshiring): uid=%s reja=%s", uid, old["plan"])
+    except Exception as e:  # noqa: BLE001
+        logger.error("Pastki obunani bekor qilish xatosi: %r", e)
+    when = datetime.fromtimestamp(until, timezone.utc).strftime("%Y-%m-%d %H:%M")
+    title = PLAN_TITLES[plan]
+    if is_recurring and not is_first:
+        text = f"🔄 {title} obunangiz avtomatik yangilandi. Yangi tugash vaqti: {when} UTC."
+    else:
+        text = (f"✅ To'lov qabul qilindi! {title} obunasi faollashdi (30 kun, keyingi yechish/tugash: {when} UTC). "
+                "Ilovaga qaytib foydalaning 🚀")
+    try:
+        await message.answer(text)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Tasdiqlash xabari yuborilmadi: %r", e)
+
+
+@dp.message(Command("paysupport"))
+async def cmd_paysupport(message: types.Message):
+    await message.answer("💬 To'lov bo'yicha savol yoki muammo bo'lsa, shu botga to'lov vaqti va "
+                         "Telegram to'lov raqami bilan yozing. Xato yoki takroriy to'lov tasdiqlansa, "
+                         "Stars qaytariladi.")
+
+
+@dp.message(Command("terms"))
+async def cmd_terms(message: types.Message):
+    await message.answer(
+        f"📄 Obunalar (har 30 kunda Telegram Stars bilan avtomatik yangilanadi):\n"
+        f"• Pro — {pay.PLANS['pro']['price']} ⭐: cheksiz generatsiya, Viral va Funny tonlari\n"
+        f"• Full Access — {pay.PLANS['full']['price']} ⭐: cheksiz generatsiya, barcha 5 ta ton\n"
+        f"Bepul: har 30 kunda {pay.FREE_LIMIT} ta generatsiya (Viral va Funny).\n"
+        "Obunani istalgan vaqt Telegram'da bekor qilishingiz mumkin (Sozlamalar → Mening Stars → Obunalar). "
+        "Bekor qilsangiz ham, to'langan muddat tugaguncha foydalanasiz.")
 
 
 # --------------------------------------------------------------------------
@@ -534,9 +666,16 @@ def _log_polling_done(task: "asyncio.Task[Any]") -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.http = httpx.AsyncClient()
+    global _http
+    app.state.http = _http = httpx.AsyncClient()
     app.state.providers = build_providers(app.state.http)
     app.state.cooldown = {}
+
+    global ledger
+    ledger = pay.Ledger(pay.make_store(app.state.http))
+    app.state.ledger = ledger
+    if not BOT_TOKEN:
+        logger.warning("BOT_TOKEN yo'q: to'lov va foydalanuvchini aniqlash ishlamaydi.")
 
     if app.state.providers:
         for p in app.state.providers:
@@ -545,16 +684,30 @@ async def lifespan(app: FastAPI):
         logger.error("HECH QANDAY AI API KALITI TOPILMADI! Render > Environment ga OPENAI_API_KEY / GROQ_API_KEY / "
                      "GEMINI_API_KEY / MISTRAL_API_KEY / COHERE_API_KEY dan kamida bittasini qo'shing.")
 
-    # Telegram Bot pollingni fonda ishga tushirish
+    # Telegram yangilanishlari: WEBHOOK (to'lovlar Render uxlab yotganda ham yetib keladi va serverni uyg'otadi).
+    # USE_POLLING=1 bo'lsa yoki webhook o'rnatilmasa, polling ishlatiladi.
     polling_task = None
     if bot:
-        try:
-            await bot.delete_webhook(drop_pending_updates=True)
-        except Exception as e:  # noqa: BLE001
-            logger.error("Telegram'ga ulanib bo'lmadi (BOT_TOKEN to'g'rimi?): %s", e)
-        polling_task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
-        polling_task.add_done_callback(_log_polling_done)
-        logger.info("Telegram Bot polling ishga tushdi!")
+        use_webhook = WEBAPP_URL.startswith("https://") and os.getenv("USE_POLLING", "") not in ("1", "true", "yes")
+        webhook_ok = False
+        if use_webhook:
+            try:
+                await bot.set_webhook(url=f"{WEBAPP_URL.rstrip('/')}/telegram/webhook/{WEBHOOK_SECRET}",
+                                      secret_token=WEBHOOK_SECRET,
+                                      allowed_updates=["message", "pre_checkout_query"],
+                                      drop_pending_updates=False)
+                webhook_ok = True
+                logger.info("Telegram webhook o'rnatildi.")
+            except Exception as e:  # noqa: BLE001
+                logger.error("Webhook o'rnatilmadi, polling'ga o'tamiz: %s", e)
+        if not webhook_ok:
+            try:
+                await bot.delete_webhook(drop_pending_updates=False)  # kutilayotgan to'lov xabarlarini yo'qotmaslik uchun
+            except Exception as e:  # noqa: BLE001
+                logger.error("Telegram'ga ulanib bo'lmadi (BOT_TOKEN to'g'rimi?): %s", e)
+            polling_task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
+            polling_task.add_done_callback(_log_polling_done)
+            logger.info("Telegram Bot polling ishga tushdi!")
     else:
         logger.warning("BOT_TOKEN berilmagan: bot ishlamaydi, faqat veb-ilova ishlaydi.")
 
@@ -584,7 +737,6 @@ app.add_middleware(
 # Rate limiter
 # --------------------------------------------------------------------------
 _hits: Dict[str, Deque[float]] = defaultdict(deque)
-free_attempts: Dict[str, int] = {}
 
 
 def client_ip(request: Request) -> str:
@@ -626,7 +778,6 @@ async def health(request: Request):
     providers = getattr(request.app.state, "providers", [])
     return {
         "status": "ok",
-        "free_launch": IS_FREE_LAUNCH_PERIOD,
         "bot_configured": bool(bot),
         "providers": [{"name": p.name, "models": p.models} for p in providers],
     }
@@ -673,25 +824,121 @@ async def selftest(request: Request):
     }
 
 
+def identify(request: Request) -> Tuple[Optional[int], str]:
+    """(telegram_id yoki None, hisoblagich kaliti). Kimlik faqat imzolangan initData'dan olinadi."""
+    user = pay.verify_init_data(request.headers.get("x-tg-init-data", ""), BOT_TOKEN)
+    if user:
+        return user["id"], f"tg:{user['id']}"
+    return None, "ip:" + hashlib.sha256(client_ip(request).encode()).hexdigest()[:20]
+
+
+@app.post("/telegram/webhook/{secret}")
+async def telegram_webhook(secret: str, request: Request):
+    """Telegram yangilanishlari (xabarlar, pre_checkout, to'lovlar)."""
+    if not bot or not WEBHOOK_SECRET or not hmac.compare_digest(secret, WEBHOOK_SECRET):
+        raise HTTPException(status_code=404, detail="Not found")
+    header = request.headers.get("x-telegram-bot-api-secret-token", "")
+    if not hmac.compare_digest(header, WEBHOOK_SECRET):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    data = await request.json()
+    update = types.Update.model_validate(data, context={"bot": bot})
+    try:
+        await dp.feed_update(bot, update)
+    except Exception:  # noqa: BLE001
+        logger.exception("Webhook yangilanishini qayta ishlashda xatolik")
+        msg = getattr(update, "message", None)
+        if msg is not None and getattr(msg, "successful_payment", None):
+            raise HTTPException(status_code=500, detail="retry")   # Telegram qayta yuboradi (grant takrorga chidamli)
+    return {"ok": True}
+
+
+@app.get("/api/me")
+async def me(request: Request):
+    """Ilova ochilganda: obuna, muddat, ochiq tonlar va bepul limit (hammasi serverdan)."""
+    check_rate_limit(client_ip(request))
+    uid, key = identify(request)
+    led: pay.Ledger = request.app.state.ledger
+    st = await led.status(uid)
+    return {
+        **st,
+        "authenticated": uid is not None,
+        "free": await led.free_status(key),
+        "free_tones": list(pay.FREE_TONES),
+        "pro_days": pay.PRO_DAYS,
+    }
+
+
+class InvoiceRequest(BaseModel):
+    plan: str
+
+
+@app.post("/api/create-stars-invoice")
+async def create_stars_invoice(body: InvoiceRequest, request: Request):
+    """Telegram Stars (XTR) takroriy obuna havolasini yaratadi. Foydalanuvchi ID'si faqat initData'dan olinadi."""
+    check_rate_limit(client_ip(request))
+    if not bot:
+        raise HTTPException(status_code=503, detail="To'lov hozircha mavjud emas (BOT_TOKEN sozlanmagan).")
+    plan = body.plan.strip().lower()
+    if plan not in pay.PLANS:
+        raise HTTPException(status_code=400, detail="Noma'lum reja.")
+    uid, _key = identify(request)
+    if uid is None:
+        raise HTTPException(status_code=401, detail="Iltimos, ilovani Telegram ichida oching.")
+    st = await request.app.state.ledger.status(uid)
+    if not st["plans"][plan]["can_buy"]:
+        raise HTTPException(status_code=409, detail="Bu obuna yoki undan yuqorisi allaqachon faol.")
+    price = pay.PLANS[plan]["price"]
+    perks = ("unlimited hooks, scripts & CTAs, Viral and Funny tones" if plan == "pro"
+             else "unlimited hooks, scripts & CTAs, all 5 tones")
+    try:
+        link = await tg_api(
+            "createInvoiceLink",
+            title=f"HookMaster {PLAN_TITLES[plan]}",
+            description=f"Monthly subscription (renews every 30 days): {perks}.",
+            payload=pay.invoice_payload(plan, uid),
+            currency="XTR",
+            prices=[{"label": f"{PLAN_TITLES[plan]} · 30 days", "amount": price}],
+            subscription_period=pay.SUB_PERIOD_SECONDS,
+        )
+    except Exception as e:  # noqa: BLE001
+        logger.error("Invoice yaratib bo'lmadi: %s", e)
+        raise HTTPException(status_code=502, detail="Telegram to'lov havolasini yarata olmadi. Qayta urinib ko'ring.")
+    return {"invoice_link": link, "price": price, "plan": plan}
+
+
 @app.post("/api/generate", response_model=GenerateResponse)
 async def generate(payload: GenerateRequest, request: Request):
     ip = client_ip(request)
     check_rate_limit(ip)
 
-    if not IS_FREE_LAUNCH_PERIOD and free_attempts.get(ip, 0) >= 3:
-        raise HTTPException(status_code=403, detail="Free limit reached.")
-
     if not request.app.state.providers:
         raise HTTPException(status_code=503, detail="AI API kalitlari sozlanmagan (Render > Environment).")
+
+    led: pay.Ledger = request.app.state.ledger
+    uid, key = identify(request)
+    st = await led.status(uid)
+    tier = st["tier"]
+
+    # 1) Ton rejaga mos bo'lishi shart (bepul va Pro: Viral/Funny; Full Access: hammasi)
+    if payload.tone not in pay.tones_for(tier):
+        raise HTTPException(status_code=403, detail="tone_locked")
+
+    # 2) Bepul foydalanuvchi: har 30 kunda FREE_LIMIT ta generatsiya (regeneratsiya ham hisoblanadi). Obunachilar: cheksiz.
+    reserved = False
+    if tier == "free":
+        if not await led.reserve_free(key):
+            raise HTTPException(status_code=402, detail="free_limit")
+        reserved = True
 
     try:
         content, used_model_name, _errors = await run_chain(request.app, payload.topic, payload.tone)
     except Exception as e:  # noqa: BLE001
+        if reserved:
+            await led.refund_free(key)   # AI xato bergan bo'lsa bepul urinish yonmaydi
         logger.error("Barcha AI provayderlar xatolik berdi: %s", e)
         raise HTTPException(status_code=502, detail=f"Barcha AI serverlarida xatolik: {e}")
 
     remember(payload.topic, content)
-    free_attempts[ip] = free_attempts.get(ip, 0) + 1
 
     return GenerateResponse(
         **content.model_dump(),

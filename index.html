@@ -286,27 +286,49 @@
             <i data-lucide="crown" class="w-7 h-7 text-white"></i>
           </div>
           <h2 id="pricingTitle" class="mt-5 text-center text-2xl font-black text-white">Unlock Unlimited Viral Scripts</h2>
-          <p id="modalSub" class="mt-2 text-center text-sm text-slate-400">Currently 100% FREE during our Early Access launch!</p>
+          <p id="modalSub" class="mt-2 text-center text-sm text-slate-400">Create unlimited hooks and scripts that keep your views climbing.</p>
 
-          <div class="mt-6 text-center">
-            <span class="text-5xl font-black grad-text">399 ⭐</span>
-            <span class="text-slate-400 font-medium"> / month</span>
-            <p class="text-xs text-neon-cyan mt-1">Free for the next 2–3 weeks · Pay with Telegram Stars later</p>
+          <div class="mt-4 rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-xs text-slate-300 flex items-center justify-between gap-2">
+            <span><span class="font-semibold text-white">Free</span> · <span id="freeLeftText">5 / 5 generations</span> · Viral &amp; Funny</span>
+            <span id="freeTimer" class="hidden text-neon-cyan font-mono" data-countdown data-until=""></span>
           </div>
 
-          <ul class="mt-6 space-y-3">
-            <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Cheksiz ssenariylar</li>
-            <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Trenddagi AI shablonlar</li>
-            <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Content-calendar generator</li>
-          </ul>
+          <div id="planPro" class="mt-5 rounded-2xl bg-ink-900/70 border border-white/10 p-5 relative">
+            
+            <div class="flex items-end justify-between gap-3">
+              <h3 class="text-lg font-extrabold text-white">Pro</h3>
+              <div class="text-right"><span id="pricePro" class="text-3xl font-black grad-text">499 ⭐</span><span class="text-slate-400 text-sm font-medium"> / 30 days</span></div>
+            </div>
+            <ul class="mt-4 space-y-2.5">
+              <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Unlimited generations: hooks, scripts &amp; CTAs</li>
+              <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Viral &amp; Funny tones only</li>
+            </ul>
+            <p id="timerPro" class="hidden mt-4 text-xs text-neon-cyan flex items-center gap-1.5"><i data-lucide="timer" class="w-3.5 h-3.5"></i> <span>Active · <span class="font-mono" data-countdown data-until=""></span> left</span></p>
+            <button id="buyPro" type="button" class="grad-btn mt-4 w-full h-12 rounded-2xl font-extrabold text-white shadow-glow transition active:scale-[.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2">
+              <i data-lucide="sparkles" class="w-5 h-5"></i> <span id="buyProText">Get Pro · 499 ⭐</span>
+            </button>
+          </div>
 
-          <button id="upgradeBtn" type="button" class="grad-btn mt-7 w-full h-14 rounded-2xl font-extrabold text-white shadow-glow transition active:scale-[.98] flex items-center justify-center gap-2">
-            <i data-lucide="sparkles" class="w-5 h-5"></i> <span id="upgradeBtnText">Enjoy Free Access Now</span>
-          </button>
-          
-          <button id="maybeLater" class="mt-3 w-full text-sm text-slate-500 hover:text-slate-300 transition py-2">Close</button>
-          <p class="mt-2 text-center text-[11px] text-slate-600 flex items-center justify-center gap-1"><i data-lucide="shield-check" class="w-3 h-3"></i> Powered by Telegram Stars · Instant activation</p>
-        </div>
+          <div id="planFull" class="mt-5 rounded-2xl bg-ink-900/70 border border-neon-purple/50 shadow-glow p-5 relative">
+            <span class="absolute -top-2.5 left-5 text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-0.5 rounded-full grad-btn text-white">Best value</span>
+            <div class="flex items-end justify-between gap-3">
+              <h3 class="text-lg font-extrabold text-white">Full Access</h3>
+              <div class="text-right"><span id="priceFull" class="text-3xl font-black grad-text">599 ⭐</span><span class="text-slate-400 text-sm font-medium"> / 30 days</span></div>
+            </div>
+            <ul class="mt-4 space-y-2.5">
+              <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Full Access</li>
+              <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> Unlimited generations</li>
+              <li class="flex items-center gap-3 text-sm text-slate-200"><span class="w-6 h-6 rounded-full bg-neon-cyan/15 grid place-items-center shrink-0"><i data-lucide="check" class="w-4 h-4 text-neon-cyan"></i></span> All 5 tones unlocked</li>
+            </ul>
+            <p id="timerFull" class="hidden mt-4 text-xs text-neon-cyan flex items-center gap-1.5"><i data-lucide="timer" class="w-3.5 h-3.5"></i> <span>Active · <span class="font-mono" data-countdown data-until=""></span> left</span></p>
+            <button id="buyFull" type="button" class="grad-btn mt-4 w-full h-12 rounded-2xl font-extrabold text-white shadow-glow transition active:scale-[.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2">
+              <i data-lucide="sparkles" class="w-5 h-5"></i> <span id="buyFullText">Get Full Access · 599 ⭐</span>
+            </button>
+          </div>
+
+          <button id="maybeLater" class="mt-4 w-full text-sm text-slate-500 hover:text-slate-300 transition py-2">Close</button>
+          <p class="mt-2 text-center text-[11px] text-slate-600 flex items-center justify-center gap-1"><i data-lucide="shield-check" class="w-3 h-3"></i> Powered by Telegram Stars · Renews every 30 days · Cancel anytime in Telegram</p>
+                </div>
       </div>
     </div>
   </div>
@@ -335,21 +357,113 @@
 
       /* ------------------------------------------------------------------
          CONFIG & STATE
-         2-3 haftadan keyin pullik obunani yoqish uchun IS_FREE_LAUNCH_PERIOD = false qilinadi
       ------------------------------------------------------------------ */
-      const IS_FREE_LAUNCH_PERIOD = true; 
-      const STARS_PRICE = 399;
-      const FREE_ATTEMPTS = 1;
-      
-      const hasUsedFree = localStorage.getItem('hookmaster_used_free') === 'true';
-
+      // Obuna, muddat, ochiq tonlar va bepul limit SERVERdan keladi (/api/me). Brauzer xotirasiga ishonilmaydi.
       const state = {
-        attempts: hasUsedFree ? 1 : 0,
         isLoading: false,
-        isPro: IS_FREE_LAUNCH_PERIOD || localStorage.getItem('hookmaster_is_pro') === 'true',
+        loaded: false,
+        authenticated: false,
+        tier: 'free',                       // 'free' | 'pro' | 'full'
+        until: null,
+        tones: ['viral', 'funny'],
+        plans: { pro: { price: 499, active: false, until: null, can_buy: true },
+                 full: { price: 599, active: false, until: null, can_buy: true } },
+        free: { limit: 5, used: 0, left: 5, resets_at: null },
+        skew: 0,                            // server vaqti - brauzer vaqti (soniya)
         current: null,
         variant: 0
       };
+      let lastTone = 'viral';
+      let lastExpiredReload = 0;
+
+      function authHeaders(extra) {
+        const h = Object.assign({}, extra || {});
+        if (tg && tg.initData) h['X-Tg-Init-Data'] = tg.initData;
+        return h;
+      }
+      const nowSec = () => Date.now() / 1000 + state.skew;
+      function fmtLeft(sec) {
+        sec = Math.max(0, Math.floor(sec));
+        const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+        const p = n => String(n).padStart(2, '0');
+        return (d > 0 ? d + 'd ' : '') + p(h) + ':' + p(m) + ':' + p(x);
+      }
+
+      async function loadMe() {
+        try {
+          const r = await fetch('/api/me', { headers: authHeaders(), cache: 'no-store' });
+          if (!r.ok) return false;
+          const d = await r.json();
+          state.loaded = true;
+          state.authenticated = !!d.authenticated;
+          state.tier = d.tier || 'free';
+          state.until = d.until || null;
+          state.tones = d.tones || ['viral', 'funny'];
+          state.plans = d.plans || state.plans;
+          state.free = d.free || state.free;
+          state.skew = (d.server_time || 0) - Date.now() / 1000;
+          applyToneLocks();
+          renderPlans();
+          updateAttemptNote();
+          return true;
+        } catch (_) { return false; }
+      }
+
+      function applyToneLocks() {
+        $$('#tone option').forEach(o => {
+          if (!o.dataset.label) o.dataset.label = o.textContent;
+          o.textContent = (state.tones.includes(o.value) ? '' : '🔒 ') + o.dataset.label;
+        });
+        if (!state.tones.includes(els.tone.value)) els.tone.value = 'viral';
+        lastTone = els.tone.value;
+      }
+
+      function setCountdown(el, until) {
+        if (!el) return;
+        el.dataset.until = until ? String(until) : '';
+        el.textContent = until ? fmtLeft(until - nowSec()) : '';
+      }
+
+      function renderPlans() {
+        const names = { pro: 'Pro', full: 'Full Access' };
+        ['pro', 'full'].forEach(p => {
+          const id = p === 'pro' ? 'Pro' : 'Full';
+          const pl = state.plans[p] || {};
+          $('#price' + id).textContent = pl.price + ' ⭐';
+          const btn = $('#buy' + id), txt = $('#buy' + id + 'Text'), tm = $('#timer' + id);
+          if (pl.active) {
+            btn.disabled = true; txt.textContent = 'Active ✓';
+            tm.classList.remove('hidden'); setCountdown(tm.querySelector('[data-countdown]'), pl.until);
+          } else {
+            tm.classList.add('hidden'); setCountdown(tm.querySelector('[data-countdown]'), null);
+            if (p === 'pro' && state.tier === 'full') { btn.disabled = true; txt.textContent = 'Included in Full Access'; }
+            else if (pl.can_buy) {
+              btn.disabled = false;
+              txt.textContent = (p === 'full' && state.tier === 'pro' ? 'Upgrade to Full Access · ' : 'Get ' + names[p] + ' · ') + pl.price + ' ⭐';
+            } else { btn.disabled = true; txt.textContent = 'Unavailable'; }
+          }
+        });
+        const f = state.free;
+        $('#freeLeftText').textContent = f.left + ' / ' + f.limit + ' generations';
+        setCountdown($('#freeTimer'), f.resets_at);
+        $('#freeTimer').classList.toggle('hidden', !f.resets_at);
+        if (!f.resets_at) $('#freeTimer').textContent = '';
+        else $('#freeTimer').textContent = 'resets in ' + fmtLeft(f.resets_at - nowSec());
+      }
+
+      // Har soniyada jonli taymerlar (30 kunlik obuna muddati va bepul limit tiklanishi)
+      function tickTimers() {
+        let expired = false;
+        $$('[data-countdown]').forEach(el => {
+          const u = parseFloat(el.dataset.until || '');
+          if (!u) return;
+          const left = u - nowSec();
+          const t = fmtLeft(left);
+          el.textContent = el.id === 'freeTimer' ? 'resets in ' + t : t;
+          if (left <= 0) expired = true;
+        });
+        if (expired && Date.now() - lastExpiredReload > 8000) { lastExpiredReload = Date.now(); loadMe(); }
+      }
 
       const TONES = {
         viral:         { label: '🔥 Viral' },
@@ -473,8 +587,6 @@
         copyCtaBtn: $('#copyCtaBtn'),
         modal: $('#pricingModal'),
         modalSub: $('#modalSub'),
-        upgradeBtn: $('#upgradeBtn'),
-        upgradeBtnText: $('#upgradeBtnText'),
         toast: $('#toast'),
         toastText: $('#toastText')
       };
@@ -675,16 +787,20 @@
       }
 
       function updateAttemptNote() {
-        if (IS_FREE_LAUNCH_PERIOD) {
-          els.attemptNote.innerHTML = '<i data-lucide="gift" class="w-3.5 h-3.5 text-neon-cyan"></i> Free Early Access · Unlimited generations';
-        } else if (state.isPro) {
-          els.attemptNote.innerHTML = '<i data-lucide="crown" class="w-3.5 h-3.5 text-neon-cyan"></i> Pro unlocked · Unlimited generations';
-        } else if (state.attempts >= FREE_ATTEMPTS) {
-          els.attemptNote.innerHTML = '<i data-lucide="lock" class="w-3.5 h-3.5 text-neon-pink"></i> Free generation used · Upgrade with 399 Stars';
+        const f = state.free;
+        if (state.tier === 'full') {
+          els.attemptNote.innerHTML = '<i data-lucide="crown" class="w-3.5 h-3.5 text-neon-cyan"></i> Full Access · Unlimited generations · All 5 tones';
+        } else if (state.tier === 'pro') {
+          els.attemptNote.innerHTML = '<i data-lucide="crown" class="w-3.5 h-3.5 text-neon-cyan"></i> Pro · Unlimited generations · Viral &amp; Funny';
+        } else if (f.left <= 0) {
+          els.attemptNote.innerHTML = '<i data-lucide="lock" class="w-3.5 h-3.5 text-neon-pink"></i> Free limit reached · ' +
+            (f.resets_at ? 'next ' + f.limit + ' in <span class="font-mono" data-countdown data-until="' + f.resets_at + '"></span> · ' : '') + 'Upgrade';
         } else {
-          els.attemptNote.innerHTML = '<i data-lucide="gift" class="w-3.5 h-3.5 text-neon-cyan"></i> 1 free generation · No payment required';
+          els.attemptNote.innerHTML = '<i data-lucide="gift" class="w-3.5 h-3.5 text-neon-cyan"></i> ' + f.left + ' of ' + f.limit + ' free generations left' +
+            (f.resets_at ? ' · resets in <span class="font-mono" data-countdown data-until="' + f.resets_at + '"></span>' : '') + ' · Viral &amp; Funny';
         }
         refreshIcons();
+        tickTimers();
       }
 
       /* ------------------------------------------------------------------
@@ -703,8 +819,12 @@
         els.topicError.classList.add('hidden');
         els.topic.classList.remove('border-rose-500');
 
-        if (!IS_FREE_LAUNCH_PERIOD && !state.isPro && state.attempts >= FREE_ATTEMPTS) {
-          openModal('You\'ve used your free generation. Unlock Pro for 399 Stars.');
+        if (state.loaded && !state.tones.includes(els.tone.value)) {
+          openModal('This tone is part of Full Access.');
+          return;
+        }
+        if (state.loaded && state.tier === 'free' && state.free.left <= 0) {
+          openModal('You\'ve used all ' + state.free.limit + ' free generations. Subscribe to continue.');
           return;
         }
 
@@ -726,7 +846,7 @@
           try {
             response = await fetch('/api/generate', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: authHeaders({ 'Content-Type': 'application/json' }),
               body: JSON.stringify({ topic: topic, tone: toneKey }),
               signal: controller.signal
             });
@@ -739,6 +859,8 @@
             try { detail = (await response.json()).detail || ''; } catch (_) {}
             console.error('API error', response.status, detail);
             const apiErr = new Error('API Error ' + response.status);
+            if (response.status === 402) apiErr.paywall = 'free';
+            if (response.status === 403 && detail === 'tone_locked') apiErr.paywall = 'tone';
             apiErr.userMessage = response.status === 429
               ? 'Too many requests. Wait a few seconds and try again.'
               : 'AI is busy right now. Please try again in a moment.';
@@ -765,12 +887,18 @@
           els.loadingCard.classList.add('hidden');
           els.results.classList.add('hidden');
           setButtonLoading(false);
+          if (err && err.paywall) {
+            await loadMe();
+            openModal(err.paywall === 'tone' ? 'This tone is part of Full Access.'
+                                              : 'You\'ve used all ' + state.free.limit + ' free generations. Subscribe to continue.');
+            return;
+          }
           showToast((err && err.userMessage) || 'Could not generate. Check your connection and try again.', 4000);
           return;
         }
 
-        state.attempts += 1;
-        localStorage.setItem('hookmaster_used_free', 'true');
+        if (state.tier === 'free') { state.free.used += 1; state.free.left = Math.max(0, state.free.left - 1); }
+        loadMe();   // hisoblagich va tiklanish vaqtini serverdan sinxronlash
 
         els.loadingCard.classList.add('hidden');
         renderPack(state.current);
@@ -804,16 +932,12 @@
          TELEGRAM STARS PAYMENT & MODAL (READY FOR LATER ACTIVATION)
       ------------------------------------------------------------------ */
       function openModal(message) {
-        if (IS_FREE_LAUNCH_PERIOD) {
-          els.modalSub.textContent = 'Currently 100% FREE during our Early Access launch!';
-          els.upgradeBtnText.textContent = 'Enjoy Free Access Now';
-        } else {
-          els.modalSub.textContent = message || 'Create unlimited hooks and scripts that keep your views climbing.';
-          els.upgradeBtnText.textContent = 'Unlock Pro for ' + STARS_PRICE + ' Stars ⭐';
-        }
+        els.modalSub.textContent = message || 'Create unlimited hooks and scripts that keep your views climbing.';
+        renderPlans();
         els.modal.classList.remove('hidden');
         document.body.style.overflow = 'hidden';
         refreshIcons();
+        tickTimers();
       }
 
       function closeModal() {
@@ -821,38 +945,55 @@
         document.body.style.overflow = '';
       }
 
-      async function handleStarsUpgrade() {
-        if (IS_FREE_LAUNCH_PERIOD) {
-          closeModal();
-          showToast('🎉 Early Access is active! Enjoy unlimited free scripts.');
+      async function buyPlan(plan) {
+        if (!tg || !tg.initData || typeof tg.openInvoice !== 'function') {
+          showToast('Open this app inside Telegram to pay with Stars.', 4000);
           return;
         }
-
-        // KEYINCHALIK TELEGRAM STARS TO'LOVINI YOQISH UCHUN TAYYOR KOD:
-        /*
+        const id = plan === 'pro' ? 'Pro' : 'Full';
+        const btn = $('#buy' + id);
+        if (btn.disabled) return;
+        btn.disabled = true;
+        let opened = false;
         try {
-          const userId = tg?.initDataUnsafe?.user?.id || 0;
           const res = await fetch('/api/create-stars-invoice', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ user_id: userId, amount: STARS_PRICE })
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ plan: plan })
           });
-          const data = await res.json();
-          if (data.invoice_link && tg) {
-            tg.openInvoice(data.invoice_link, function(status) {
-              if (status === 'paid') {
-                state.isPro = true;
-                localStorage.setItem('hookmaster_is_pro', 'true');
-                closeModal();
-                updateAttemptNote();
-                showToast('🎉 Pro unlocked via Telegram Stars!');
-              }
-            });
+          let data = {};
+          try { data = await res.json(); } catch (_) {}
+          if (!res.ok || !data.invoice_link) {
+            showToast(res.status === 409 ? (data.detail || 'This plan is already active.') : 'Payment is unavailable right now. Please try again.', 4000);
+            if (res.status === 409) await loadMe();
+            return;
           }
+          opened = true;
+          tg.openInvoice(data.invoice_link, async function (status) {
+            if (status === 'paid') {
+              // Obuna faqat Telegram to'lovni tasdiqlagandan keyin SERVER bergan holatda yoqiladi
+              showToast('Payment received. Activating…', 4000);
+              let ok = false;
+              for (let i = 0; i < 24 && !ok; i++) {
+                await loadMe();
+                ok = !!(state.plans[plan] && state.plans[plan].active) || (plan === 'pro' && state.tier === 'full');
+                if (!ok) await new Promise(r => setTimeout(r, 1500));
+              }
+              if (ok) { closeModal(); showToast('🎉 ' + (plan === 'pro' ? 'Pro' : 'Full Access') + ' unlocked!'); }
+              else showToast('Paid! Activation is taking longer than usual. Reopen the app in a minute.', 6000);
+            } else if (status === 'failed') {
+              showToast('Payment failed. You were not charged.', 4000);
+              renderPlans();
+            } else {
+              renderPlans();
+            }
+          });
         } catch (err) {
           showToast('Payment error. Please try again.');
+        } finally {
+          if (!opened) renderPlans();
+          else setTimeout(renderPlans, 600);
         }
-        */
       }
 
       /* ------------------------------------------------------------------
@@ -887,7 +1028,14 @@
         $('#maybeLater').addEventListener('click', closeModal);
         $('#modalBackdrop').addEventListener('click', closeModal);
         
-        els.upgradeBtn.addEventListener('click', handleStarsUpgrade);
+        $('#buyPro').addEventListener('click', () => buyPlan('pro'));
+        $('#buyFull').addEventListener('click', () => buyPlan('full'));
+        els.tone.addEventListener('change', () => {
+          if (state.loaded && !state.tones.includes(els.tone.value)) {
+            els.tone.value = lastTone;
+            openModal('This tone is part of Full Access.');
+          } else { lastTone = els.tone.value; }
+        });
 
         document.addEventListener('keydown', e => {
           if (e.key === 'Escape' && !els.modal.classList.contains('hidden')) {
@@ -903,12 +1051,11 @@
         $('#year').textContent = new Date().getFullYear();
         bindEvents();
         
-        if (IS_FREE_LAUNCH_PERIOD || localStorage.getItem('hookmaster_is_pro') === 'true') {
-          state.isPro = true;
-        }
-
         updateAttemptNote();
         refreshIcons();
+        loadMe();
+        setInterval(tickTimers, 1000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) loadMe(); });
       }
 
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
